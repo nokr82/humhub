@@ -1,0 +1,43 @@
+name: humhub
+
+services:
+  humhub:
+    image: humhub/humhub:stable
+    restart: unless-stopped
+    ports:
+      - "8090:80"                     # 호스트 8090 → 컨테이너 80
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./src:/opt/humhub             # HumHub 코어 소스 (Windows에서 수정하면 바로 반영)
+      - humhub_data:/data             # 설정·업로드·assets·테마 (볼륨 유지)
+    environment:
+      - SERVER_NAME=:80
+      - HUMHUB_CONFIG__COMPONENTS__DB__DSN=mysql:host=db;dbname=humhub
+      - HUMHUB_CONFIG__COMPONENTS__DB__USERNAME=root
+      - HUMHUB_CONFIG__COMPONENTS__DB__PASSWORD=test   # MARIADB_ROOT_PASSWORD와 같게
+
+  db:
+    image: mariadb:11.8
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    ports:
+      - "127.0.0.1:3308:3306"         # Workbench는 SSH 터널로 3308 접속
+    volumes:
+      - db_data:/var/lib/mysql
+    environment:
+      - MARIADB_ROOT_PASSWORD=test
+      - MARIADB_DATABASE=humhub
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      start_period: 30s
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  db_data:
+  humhub_data:
